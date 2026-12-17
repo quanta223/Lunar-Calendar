@@ -1,0 +1,6 @@
+{
+  "name": "Lunar Calendar",
+  "description": "Traditional lunisolar calendar, real-time moon phases, 24 solar terms, daily almanac, and two-way date converter.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
