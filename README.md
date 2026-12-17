@@ -1,0 +1,46 @@
+# Lunar Calendar (Lịch Âm)
+
+A native Android lunisolar calendar app built with Kotlin and Jetpack Compose, offering full **English** and **Vietnamese (Tiếng Việt)** localization, astronomical moon phase tracking, two-way date conversion, customizable in-app wallpapers, and fold-aware adaptive layouts.
+
+## Features
+
+- **Lunisolar Calendar & Daily Almanac**
+  - Monthly calendar grid displaying both Gregorian and Lunar dates, leap-month indicators, and holiday highlights.
+  - Daily details including Heavenly Stems & Earthly Branches (*Can Chi*), 24 Solar Terms (*24 Tiết Khí*), auspicious hours (*Giờ Hoàng Đạo*), and traditional festivals.
+- **Bilingual Support (English / Tiếng Việt)**
+  - One-tap in-app language switcher updating calendar terms, almanac labels, holidays, moon phases, and wallpaper themes immediately.
+- **Moon Phase Tracker**
+  - Custom Canvas lunar disc visualization showing real-time illumination, lunar age, zodiac/phase name, and upcoming major moon phases.
+- **Two-Way Date Converter & Festivals**
+  - Convert dates seamlessly between Solar (Gregorian) and Lunar calendars, plus browse upcoming Lunar holidays and solar terms.
+- **In-App Wallpapers & Holiday Auto-Switch**
+  - Apply curated themes (*Celestial Observatory*, *Lunar New Year / Tết*, *Mid-Autumn Moon*, *Spring Dawn*, *Summer Twilight*, *Winter Aurora*) or pick a custom photo using the zero-permission Android Photo Picker (`PickVisualMedia`).
+  - Adjust readability with **Subtle**, **Balanced**, and **Vivid** backdrop intensity presets, toggle a live Moon overlay badge, or clear the wallpaper at any time.
+  - Optional automatic holiday wallpaper switching powered by `WorkManager`.
+- **Fold & Flip Adaptive Design**
+  - Fold-aware layouts powered by Jetpack WindowManager (`androidx.window`) supporting standard phones, narrow Flip cover screens, Tabletop/Flex postures, Book postures, unfolded Fold displays, tablets, and multi-window mode.
+  - Supports Light, Dark, and System Material 3 themes.
+
+## Tech Stack
+
+- **Language:** Kotlin
+- **UI:** Jetpack Compose, Material 3 (`enableEdgeToEdge`, custom Canvas artwork)
+- **Architecture:** MVVM with `ViewModel` and `StateFlow`
+- **Persistence & Background Work:** Jetpack DataStore Preferences, WorkManager
+- **Adaptive Layouts:** `androidx.window:window` (`WindowInfoTracker` / `FoldingFeature`)
+- **Testing:** JUnit, Kotlin Coroutines Test, Robolectric, Compose UI Test
+- **Android SDK:** `minSdk = 24`, `targetSdk = 36`, `compileSdk = 36`
+
+## Building & Testing
+
+Run unit and Robolectric UI tests:
+
+```bash
+./gradlew :app:testDebugUnitTest
+```
+
+Build a debug APK:
+
+```bash
+./gradlew :app:assembleDebug
+```
