@@ -48,7 +48,7 @@ class WallpaperPreferencesRepository(private val context: Context) {
 
   suspend fun getAppLanguage(): AppLanguage {
     val savedName = context.wallpaperDataStore.data.first()[Keys.APP_LANGUAGE]
-    return AppLanguage.entries.firstOrNull { it.name == savedName } ?: AppLanguage.AUTO
+    return AppLanguage.entries.firstOrNull { it.name == savedName } ?: AppLanguage.VIETNAMESE
   }
 
   suspend fun setAppLanguage(language: AppLanguage) {

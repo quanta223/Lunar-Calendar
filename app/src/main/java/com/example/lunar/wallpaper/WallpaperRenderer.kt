@@ -60,6 +60,48 @@ object WallpaperRenderer {
     height = height
   )
 
+  /**
+   * Renders a compact RGB_565 backdrop bitmap (~135 KB) for the home screen widget matching
+   * the user's active in-app wallpaper and readability scrim intensity.
+   */
+  fun renderWidgetBackdropBitmap(
+    context: Context,
+    theme: WallpaperTheme,
+    visibility: WallpaperVisibility,
+    customPhotoFile: File?,
+    width: Int = 260,
+    height: Int = 260,
+  ): Bitmap {
+    val safeW = width.coerceIn(120, 320)
+    val safeH = height.coerceIn(120, 320)
+    val bitmap = Bitmap.createBitmap(safeW, safeH, Bitmap.Config.RGB_565)
+    val canvas = Canvas(bitmap)
+
+    when (theme) {
+      WallpaperTheme.OBSERVATORY -> drawDrawableCenterCrop(context, canvas, R.drawable.img_wp_observatory, safeW, safeH)
+      WallpaperTheme.LUNAR_NEW_YEAR -> drawDrawableCenterCrop(context, canvas, R.drawable.img_wp_tet, safeW, safeH)
+      WallpaperTheme.MID_AUTUMN -> drawDrawableCenterCrop(context, canvas, R.drawable.img_wp_midautumn, safeW, safeH)
+      WallpaperTheme.SPRING_BLOSSOM -> drawProceduralSpring(canvas, safeW, safeH)
+      WallpaperTheme.SUMMER_SOLSTICE -> drawProceduralSummer(canvas, safeW, safeH)
+      WallpaperTheme.WINTER_SOLSTICE -> drawProceduralWinter(canvas, safeW, safeH)
+      WallpaperTheme.CUSTOM_PHOTO -> {
+        val loaded = customPhotoFile?.takeIf { it.exists() }?.let { file ->
+          decodeSampledFileCenterCrop(file, canvas, safeW, safeH)
+        } ?: false
+        if (!loaded) {
+          drawDrawableCenterCrop(context, canvas, R.drawable.img_wp_observatory, safeW, safeH)
+        }
+      }
+    }
+
+    val scrimAlpha = (visibility.darkScrimAlpha * 0.85f).coerceIn(0.28f, 0.78f)
+    val scrimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      color = android.graphics.Color.argb((scrimAlpha * 255f).toInt(), 9, 14, 28)
+    }
+    canvas.drawRect(0f, 0f, safeW.toFloat(), safeH.toFloat(), scrimPaint)
+    return bitmap
+  }
+
   private fun renderBitmap(
     context: Context,
     theme: WallpaperTheme,

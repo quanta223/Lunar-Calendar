@@ -7,8 +7,8 @@ A native Android lunisolar calendar app built with Kotlin and Jetpack Compose, o
 - **Lunisolar Calendar & Daily Almanac**
   - Monthly calendar grid displaying both Gregorian and Lunar dates, leap-month indicators, and holiday highlights.
   - Daily details including Heavenly Stems & Earthly Branches (*Can Chi*), 24 Solar Terms (*24 Tiết Khí*), auspicious hours (*Giờ Hoàng Đạo*), and traditional festivals.
-- **Bilingual Support (English / Tiếng Việt)**
-  - One-tap in-app language switcher updating calendar terms, almanac labels, holidays, moon phases, and wallpaper themes immediately.
+- **Bilingual Support (Vietnamese Default / English)**
+  - Launches in **Vietnamese (Tiếng Việt)** by default, with a one-tap in-app language switcher updating calendar terms, almanac labels, holidays, moon phases, wallpaper themes, and the home screen widget simultaneously.
 - **Moon Phase Tracker**
   - Custom Canvas lunar disc visualization showing real-time illumination, lunar age, zodiac/phase name, and upcoming major moon phases.
 - **Two-Way Date Converter & Festivals**
@@ -18,8 +18,8 @@ A native Android lunisolar calendar app built with Kotlin and Jetpack Compose, o
   - Adjust readability with **Subtle**, **Balanced**, and **Vivid** backdrop intensity presets, toggle a live Moon overlay badge, or clear the wallpaper at any time.
   - Optional automatic holiday wallpaper switching powered by `WorkManager`.
 - **Home Screen Widget (Jetpack Glance)**
-  - Responsive Android home screen widget (compact 2×2, medium 4×2, and expanded 4×3+ sizes) displaying today's Gregorian & Lunar dates, *Can Chi*, live moon phase illustration, auspicious highlights, and upcoming holiday previews.
-  - Supports light/dark Material 3 adaptive colors, synced EN/VI language, tap-to-open, manual refresh, and one-tap **Add Widget to Home Screen** pinning from inside the app.
+  - Responsive Android home screen widget (compact 2×2, medium 4×2, and expanded 4×3+ sizes) displaying uppercase weekday, Gregorian date, Lunar date with *Can Chi*, live moon phase, and highlighted current or upcoming festivals.
+  - Automatically syncs with the app's **language** (Vietnamese by default) and **active wallpaper** (curated themes, custom photo, and backdrop intensity), plus supports tap-to-open, manual refresh, and one-tap **Add Widget to Home Screen** pinning.
 - **Fold & Flip Adaptive Design**
   - Fold-aware layouts powered by Jetpack WindowManager (`androidx.window`) supporting standard phones, narrow Flip cover screens, Tabletop/Flex postures, Book postures, unfolded Fold displays, tablets, and multi-window mode.
   - Supports Light, Dark, and System Material 3 themes.

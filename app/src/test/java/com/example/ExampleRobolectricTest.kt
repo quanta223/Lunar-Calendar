@@ -12,14 +12,18 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
+import com.example.lunar.engine.LunarCalendarEngine
 import com.example.lunar.model.SimpleDate
 import com.example.lunar.ui.AppLanguage
 import com.example.lunar.ui.LunarCalendarApp
 import com.example.lunar.ui.LunarCalendarViewModel
+import com.example.lunar.wallpaper.WallpaperRenderer
 import com.example.lunar.wallpaper.WallpaperTheme
+import com.example.lunar.wallpaper.WallpaperVisibility
 import com.example.lunar.widget.LunarWidgetReceiver
 import com.example.lunar.widget.WidgetMoonRenderer
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -195,5 +199,30 @@ class ExampleRobolectricTest {
     composeTestRule.waitForIdle()
 
     composeTestRule.onNodeWithTag("widget_pin_feedback").performScrollTo().assertIsDisplayed()
+  }
+
+  @Test
+  fun `default language is Vietnamese and widget backdrop renders compactly`() {
+    val vm = LunarCalendarViewModel(initialToday = SimpleDate(2026, 12, 16))
+    composeTestRule.setContent {
+      LunarCalendarApp(providedViewModel = vm)
+    }
+    composeTestRule.waitForIdle()
+
+    assertTrue(vm.uiState.value.isVietnamese)
+    composeTestRule.onNodeWithText("Lịch Âm").assertIsDisplayed()
+
+    val nextFest = LunarCalendarEngine.findNextUpcomingFestival(SimpleDate(2026, 12, 16), isVietnamese = true)
+    assertNotNull(nextFest)
+
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val backdrop = WallpaperRenderer.renderWidgetBackdropBitmap(
+      context = context,
+      theme = WallpaperTheme.LUNAR_NEW_YEAR,
+      visibility = WallpaperVisibility.BALANCED,
+      customPhotoFile = null
+    )
+    assertEquals(260, backdrop.width)
+    assertEquals(260, backdrop.height)
   }
 }

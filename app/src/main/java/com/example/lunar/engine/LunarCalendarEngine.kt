@@ -560,6 +560,30 @@ object LunarCalendarEngine {
     return list
   }
 
+  fun findNextUpcomingFestival(
+    fromDate: SimpleDate,
+    isVietnamese: Boolean = true,
+  ): FestivalOccurrence? {
+    val start = clampDate(fromDate)
+    val solarTermsByYear = mutableMapOf<Int, Map<SimpleDate, com.example.lunar.model.SolarTerm>>()
+    for (offset in 0..366) {
+      val date = start.plusDays(offset.toLong())
+      if (date.year > MAX_YEAR) break
+      val termMap = solarTermsByYear.getOrPut(date.year) {
+        AstronomicalEngine.getSolarTermsForYear(date.year, isVietnamese)
+          .associateBy({ it.date }, { it.solarTerm })
+      }
+      val lunar = toLunar(date, isVietnamese)
+      val term = termMap[date]
+      val festivals = getFestivalsOnDate(date, lunar, term?.index, isVietnamese)
+      val primary = festivals.firstOrNull { it.isMajor } ?: festivals.firstOrNull()
+      if (primary != null) {
+        return FestivalOccurrence(primary, date, lunar)
+      }
+    }
+    return null
+  }
+
   fun getDayDetail(
     date: SimpleDate,
     today: SimpleDate = SimpleDate.today(),

@@ -339,12 +339,12 @@ fun LunarCalendarApp(
                   state = state,
                   adaptiveInfo = adaptiveInfo,
                   onSelectTheme = viewModel::selectPreviewWallpaperTheme,
-                  onSetVisibility = viewModel::setWallpaperVisibility,
-                  onToggleMoonOverlay = viewModel::toggleMoonOverlay,
+                  onSetVisibility = { viewModel.setWallpaperVisibility(it, context.applicationContext) },
+                  onToggleMoonOverlay = { viewModel.toggleMoonOverlay(it, context.applicationContext) },
                   onToggleAutoHoliday = { enabled -> viewModel.toggleAutoChangeOnHoliday(enabled, context) },
-                  onApplyCurrentWallpaper = viewModel::applyCurrentWallpaper,
-                  onApplyTodayHolidayMatch = viewModel::applyTodayHolidayWallpaperNow,
-                  onClearWallpaper = viewModel::clearAppWallpaper,
+                  onApplyCurrentWallpaper = { viewModel.applyCurrentWallpaper(context.applicationContext) },
+                  onApplyTodayHolidayMatch = { viewModel.applyTodayHolidayWallpaperNow(context.applicationContext) },
+                  onClearWallpaper = { viewModel.clearAppWallpaper(context.applicationContext) },
                   onImportCustomPhoto = { uri -> viewModel.importCustomWallpaperPhoto(uri, context) }
                 )
               }

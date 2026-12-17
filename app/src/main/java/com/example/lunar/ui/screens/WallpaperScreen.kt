@@ -839,6 +839,53 @@ private fun HomeScreenWidgetCard(state: LunarUiState) {
   val cardAlpha = LocalCardContainerAlpha.current
   var pinFeedback by remember { mutableStateOf<String?>(null) }
   val todayDetail = state.selectedDayDetail
+  val activeTheme = state.wallpaperSettings.activeAppTheme
+  var widgetBackdrop by remember { mutableStateOf<Bitmap?>(null) }
+
+  LaunchedEffect(
+    activeTheme,
+    state.wallpaperSettings.visibility,
+    state.customPhotoRevision
+  ) {
+    widgetBackdrop = if (activeTheme != null) {
+      withContext(Dispatchers.Default) {
+        val repo = WallpaperPreferencesRepository(context.applicationContext)
+        WallpaperRenderer.renderWidgetBackdropBitmap(
+          context = context.applicationContext,
+          theme = activeTheme,
+          visibility = state.wallpaperSettings.visibility,
+          customPhotoFile = repo.customPhotoFile
+        )
+      }
+    } else {
+      null
+    }
+  }
+
+  val nextFestival = remember(state.today, strings.isVietnamese) {
+    com.example.lunar.engine.LunarCalendarEngine.findNextUpcomingFestival(
+      state.today,
+      strings.isVietnamese
+    )
+  }
+  val locale = if (strings.isVietnamese) java.util.Locale("vi", "VN") else java.util.Locale.ENGLISH
+  val weekdayUpper = strings.weekdaysFull[todayDetail.gregorianDate.dayOfWeekIndex].uppercase(locale)
+  val gregorianNumeric = if (strings.isVietnamese) {
+    "${todayDetail.gregorianDate.day}/${todayDetail.gregorianDate.month}/${todayDetail.gregorianDate.year}"
+  } else {
+    "${todayDetail.gregorianDate.month}/${todayDetail.gregorianDate.day}/${todayDetail.gregorianDate.year}"
+  }
+  val lunarLine = if (strings.isVietnamese) {
+    "${todayDetail.lunarDate.day} Tháng ${todayDetail.lunarDate.month}, ${todayDetail.lunarDate.yearGanZhi}"
+  } else {
+    "${todayDetail.lunarDate.day} ${todayDetail.lunarDate.monthNameLocalized}, ${todayDetail.lunarDate.yearGanZhi}"
+  }
+  val festivalLine = todayDetail.festivals.firstOrNull()?.name
+    ?: todayDetail.solarTerm?.name
+    ?: nextFestival?.let {
+      "${it.festival.name} (${it.gregorianDate.day}/${it.gregorianDate.month})"
+    }
+    ?: "${todayDetail.almanac.dayOfficer} · ${strings.litShortFormat.format(todayDetail.moonPhase.illuminationPercent)}"
 
   Card(
     shape = MaterialTheme.shapes.large,
@@ -876,60 +923,84 @@ private fun HomeScreenWidgetCard(state: LunarUiState) {
         }
       }
 
-      // Live mini preview of the Lunar Calendar home screen widget
+      // Live mini preview matching the synced home screen widget & active app wallpaper
       Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = Color(0xFF121B31),
-        border = BorderStroke(1.dp, Color(0x44E8C67D)),
+        shape = RoundedCornerShape(22.dp),
+        color = if (widgetBackdrop == null) Color(0xFFFFFFFF) else Color(0xFF121B31),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shadowElevation = 2.dp,
         modifier = Modifier.fillMaxWidth()
       ) {
-        Row(
-          modifier = Modifier
-            .fillMaxWidth()
-            .padding(14.dp),
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-          Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-              text = strings.formatWeekdayAndDate(
-                todayDetail.gregorianDate.dayOfWeekIndex,
-                todayDetail.gregorianDate.year,
-                todayDetail.gregorianDate.month,
-                todayDetail.gregorianDate.day
-              ),
-              style = MaterialTheme.typography.labelSmall,
-              color = Color(0xFFB5C0D8),
-              maxLines = 1,
-              overflow = TextOverflow.Ellipsis
-            )
-            Text(
-              text = "${todayDetail.lunarDate.dayNameLocalized} · ${todayDetail.lunarDate.monthNameLocalized}",
-              style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-              color = Color(0xFFF5F1E6),
-              maxLines = 1,
-              overflow = TextOverflow.Ellipsis
-            )
-            Text(
-              text = "${todayDetail.lunarDate.yearGanZhi} · ${todayDetail.lunarDate.dayGanZhi}",
-              style = MaterialTheme.typography.labelMedium,
-              color = Color(0xFFE8C67D),
-              maxLines = 1,
-              overflow = TextOverflow.Ellipsis
+        Box(modifier = Modifier.fillMaxWidth()) {
+          widgetBackdrop?.let { bmp ->
+            Image(
+              bitmap = bmp.asImageBitmap(),
+              contentDescription = null,
+              contentScale = ContentScale.Crop,
+              modifier = Modifier.matchParentSize()
             )
           }
-          Spacer(modifier = Modifier.width(12.dp))
-          Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            MiniMoonGlyph(
-              cycleFraction = todayDetail.moonPhase.cycleFraction,
-              modifier = Modifier.size(32.dp)
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-              text = strings.litShortFormat.format(todayDetail.moonPhase.illuminationPercent),
-              style = MaterialTheme.typography.labelSmall,
-              color = Color(0xFFE8C67D)
-            )
+          val fgPrimary = if (widgetBackdrop != null) Color(0xFFFDFBF7) else Color(0xFF14223B)
+          val fgLunar = if (widgetBackdrop != null) Color(0xFFFFDF95) else Color(0xFF2B3E60)
+          val fgCoral = if (widgetBackdrop != null) Color(0xFFFF967D) else Color(0xFFE55335)
+
+          Row(
+            modifier = Modifier
+              .fillMaxWidth()
+              .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+          ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+              Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+              ) {
+                Text(
+                  text = weekdayUpper,
+                  style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                  color = fgPrimary,
+                  maxLines = 1
+                )
+                MiniMoonGlyph(
+                  cycleFraction = todayDetail.moonPhase.cycleFraction,
+                  modifier = Modifier.size(16.dp)
+                )
+              }
+              Text(
+                text = gregorianNumeric,
+                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                color = fgPrimary,
+                maxLines = 1
+              )
+              Text(
+                text = lunarLine,
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = fgLunar,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+              )
+              Text(
+                text = festivalLine,
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                color = fgCoral,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+              )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+              MiniMoonGlyph(
+                cycleFraction = todayDetail.moonPhase.cycleFraction,
+                modifier = Modifier.size(34.dp)
+              )
+              Spacer(modifier = Modifier.height(2.dp))
+              Text(
+                text = strings.litShortFormat.format(todayDetail.moonPhase.illuminationPercent),
+                style = MaterialTheme.typography.labelSmall,
+                color = fgLunar
+              )
+            }
           }
         }
       }

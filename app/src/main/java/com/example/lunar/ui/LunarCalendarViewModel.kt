@@ -95,7 +95,7 @@ data class LunarUiState(
 
 class LunarCalendarViewModel(
   initialToday: SimpleDate = SimpleDate.today(),
-  initialLanguage: AppLanguage = AppLanguage.AUTO,
+  initialLanguage: AppLanguage = AppLanguage.VIETNAMESE,
   private val wallpaperRepository: WallpaperPreferencesRepository? = null,
 ) : ViewModel() {
 
@@ -147,11 +147,9 @@ class LunarCalendarViewModel(
 
     wallpaperRepository?.let { repo ->
       viewModelScope.launch {
-        if (initialLanguage == AppLanguage.AUTO) {
-          val savedLanguage = runCatching { repo.getAppLanguage() }.getOrNull()
-          if (savedLanguage != null && savedLanguage != AppLanguage.AUTO) {
-            setLanguage(savedLanguage, context = null, persist = false)
-          }
+        val savedLanguage = runCatching { repo.getAppLanguage() }.getOrNull()
+        if (savedLanguage != null && savedLanguage != _uiState.value.language) {
+          setLanguage(savedLanguage, context = null, persist = false)
         }
         var didInitialHolidayCheck = false
         repo.settingsFlow.collect { settings ->
@@ -394,19 +392,29 @@ class LunarCalendarViewModel(
     }
   }
 
-  fun setWallpaperVisibility(visibility: WallpaperVisibility) {
+  fun setWallpaperVisibility(visibility: WallpaperVisibility, context: Context? = null) {
     _uiState.update {
       it.copy(wallpaperSettings = it.wallpaperSettings.copy(visibility = visibility))
     }
     wallpaperRepository?.let { repo ->
-      viewModelScope.launch { repo.setVisibility(visibility) }
+      viewModelScope.launch {
+        repo.setVisibility(visibility)
+        if (context != null) {
+          LunarWidgetUpdater.updateAll(context.applicationContext)
+        }
+      }
     }
   }
 
-  fun toggleMoonOverlay(enabled: Boolean) {
+  fun toggleMoonOverlay(enabled: Boolean, context: Context? = null) {
     _uiState.update { it.copy(wallpaperSettings = it.wallpaperSettings.copy(showMoonOverlay = enabled)) }
     wallpaperRepository?.let { repo ->
-      viewModelScope.launch { repo.setShowMoonOverlay(enabled) }
+      viewModelScope.launch {
+        repo.setShowMoonOverlay(enabled)
+        if (context != null) {
+          LunarWidgetUpdater.updateAll(context.applicationContext)
+        }
+      }
     }
   }
 
@@ -419,7 +427,7 @@ class LunarCalendarViewModel(
       }
     }
     if (enabled && _uiState.value.todayHolidayMatch.isHolidayMatch) {
-      applyTodayHolidayWallpaperNow()
+      applyTodayHolidayWallpaperNow(context)
     }
   }
 
@@ -449,20 +457,22 @@ class LunarCalendarViewModel(
         }
         runCatching {
           repo.recordApplied(WallpaperTheme.CUSTOM_PHOTO, _uiState.value.today.formatIso(), isAuto = false)
+          LunarWidgetUpdater.updateAll(context.applicationContext)
         }
       }
     }
   }
 
-  fun applyCurrentWallpaper() {
+  fun applyCurrentWallpaper(context: Context? = null) {
     val state = _uiState.value
     applyAppWallpaperInternal(
       theme = state.previewWallpaperTheme,
-      isAuto = false
+      isAuto = false,
+      context = context
     )
   }
 
-  fun applyTodayHolidayWallpaperNow() {
+  fun applyTodayHolidayWallpaperNow(context: Context? = null) {
     val state = _uiState.value
     val match = state.todayHolidayMatch
     val todayDetail = LunarCalendarEngine.getDayDetail(state.today, state.today, state.isVietnamese)
@@ -476,11 +486,12 @@ class LunarCalendarViewModel(
     }
     applyAppWallpaperInternal(
       theme = match.theme,
-      isAuto = true
+      isAuto = true,
+      context = context
     )
   }
 
-  fun clearAppWallpaper() {
+  fun clearAppWallpaper(context: Context? = null) {
     val strings = LunarStringsProvider.get(_uiState.value.isVietnamese)
     _uiState.update { state ->
       state.copy(
@@ -491,13 +502,19 @@ class LunarCalendarViewModel(
       )
     }
     wallpaperRepository?.let { repo ->
-      viewModelScope.launch { repo.clearActiveWallpaper() }
+      viewModelScope.launch {
+        repo.clearActiveWallpaper()
+        if (context != null) {
+          LunarWidgetUpdater.updateAll(context.applicationContext)
+        }
+      }
     }
   }
 
   private fun applyAppWallpaperInternal(
     theme: WallpaperTheme,
     isAuto: Boolean,
+    context: Context? = null,
   ) {
     val state = _uiState.value
     val strings = LunarStringsProvider.get(state.isVietnamese)
@@ -522,6 +539,9 @@ class LunarCalendarViewModel(
       viewModelScope.launch {
         runCatching {
           repo.recordApplied(theme, todayIso, isAuto = isAuto)
+          if (context != null) {
+            LunarWidgetUpdater.updateAll(context.applicationContext)
+          }
         }
       }
     }

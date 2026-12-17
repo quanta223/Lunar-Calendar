@@ -56,13 +56,13 @@ import com.example.MainActivity
 import com.example.R
 import com.example.lunar.engine.LunarCalendarEngine
 import com.example.lunar.model.DayDetail
+import com.example.lunar.model.FestivalOccurrence
 import com.example.lunar.model.SimpleDate
 import com.example.lunar.ui.LocalizedStrings
 import com.example.lunar.ui.LunarStringsProvider
-import com.example.lunar.wallpaper.HolidayWallpaperMatch
-import com.example.lunar.wallpaper.HolidayWallpaperMatcher
 import com.example.lunar.wallpaper.WallpaperPreferencesRepository
-import kotlin.math.roundToInt
+import com.example.lunar.wallpaper.WallpaperRenderer
+import java.util.Locale
 
 class LunarWidgetReceiver : GlanceAppWidgetReceiver() {
   override val glanceAppWidget: GlanceAppWidget = LunarWidget()
@@ -75,32 +75,47 @@ class LunarWidget : GlanceAppWidget() {
   override val sizeMode: SizeMode = SizeMode.Responsive(RESPONSIVE_BUCKETS)
 
   override suspend fun provideGlance(context: Context, id: GlanceId) {
-    val repo = WallpaperPreferencesRepository(context.applicationContext)
+    val appContext = context.applicationContext
+    val repo = WallpaperPreferencesRepository(appContext)
     val language = runCatching { repo.getAppLanguage() }.getOrNull()
-    val isVi = language?.isVietnameseActive()
-      ?: java.util.Locale.getDefault().language.equals("vi", ignoreCase = true)
+    val isVi = language?.isVietnameseActive() ?: true
+    val settings = runCatching { repo.getCurrentSettings() }.getOrNull()
 
     val today = SimpleDate.today()
     val detail = LunarCalendarEngine.getDayDetail(today, today, isVi)
     val strings = LunarStringsProvider.get(isVi)
-    val upcomingMatch = HolidayWallpaperMatcher.findUpcomingHolidayMatches(today, limit = 1).firstOrNull()
+    val nextFestival = LunarCalendarEngine.findNextUpcomingFestival(today, isVi)
 
-    // Decode/render shared moon phase bitmap once before provideContent across all size buckets
+    // Render shared moon phase & optional wallpaper backdrop once before provideContent
     val moonBitmap = WidgetMoonRenderer.renderMoonBitmap(
       illuminationFraction = detail.moonPhase.illuminationFraction,
       isWaxing = detail.moonPhase.isWaxing,
       sizePx = 88
     )
 
+    val activeTheme = settings?.activeAppTheme
+    val backdropBitmap = activeTheme?.let { theme ->
+      WallpaperRenderer.renderWidgetBackdropBitmap(
+        context = appContext,
+        theme = theme,
+        visibility = settings.visibility,
+        customPhotoFile = repo.customPhotoFile,
+        width = 260,
+        height = 260
+      )
+    }
+
     provideContent {
       val revision = currentState<Preferences>()[KEY_REVISION] ?: 0
       val size = LocalSize.current
       GlanceTheme {
         LunarWidgetContent(
+          today = today,
           detail = detail,
           strings = strings,
-          upcomingMatch = upcomingMatch,
+          nextFestival = nextFestival,
           moonBitmap = moonBitmap,
+          backdropBitmap = backdropBitmap,
           size = size,
           revision = revision
         )
@@ -135,166 +150,209 @@ class LunarWidget : GlanceAppWidget() {
 
 @Composable
 private fun LunarWidgetContent(
+  today: SimpleDate,
   detail: DayDetail,
   strings: LocalizedStrings,
-  upcomingMatch: HolidayWallpaperMatch?,
+  nextFestival: FestivalOccurrence?,
   moonBitmap: Bitmap,
+  backdropBitmap: Bitmap?,
   size: DpSize,
   @Suppress("UNUSED_PARAMETER") revision: Int,
 ) {
+  val hasWallpaper = backdropBitmap != null
+
   val cardBackground = ColorProvider(
-    day = Color(0xFFFBF8F1),
+    day = Color(0xFFFFFFFF),
     night = Color(0xFF121B31)
   )
-  val cardSurfaceAccent = ColorProvider(
-    day = Color(0xFFEFE6D2),
-    night = Color(0xFF1B2744)
-  )
-  val primaryText = ColorProvider(
-    day = Color(0xFF1C2333),
-    night = Color(0xFFF5F1E6)
-  )
-  val secondaryText = ColorProvider(
-    day = Color(0xFF5A6378),
-    night = Color(0xFFB5C0D8)
-  )
-  val lunarGold = ColorProvider(
-    day = Color(0xFF9C6B14),
-    night = Color(0xFFE8C67D)
-  )
-  val festivalCoral = ColorProvider(
-    day = Color(0xFFB83A33),
-    night = Color(0xFFFF8D85)
-  )
-  val auspiciousTeal = ColorProvider(
-    day = Color(0xFF237059),
-    night = Color(0xFF7AD6B7)
-  )
+  val cardSurfaceAccent = if (hasWallpaper) {
+    ColorProvider(day = Color(0x550B1122), night = Color(0x660B1122))
+  } else {
+    ColorProvider(day = Color(0xFFF3EFE6), night = Color(0xFF1B2744))
+  }
+  val primaryText = if (hasWallpaper) {
+    ColorProvider(day = Color(0xFFFDFBF7), night = Color(0xFFFDFBF7))
+  } else {
+    ColorProvider(day = Color(0xFF14223B), night = Color(0xFFF5F1E6))
+  }
+  val secondaryText = if (hasWallpaper) {
+    ColorProvider(day = Color(0xFFD6E0F5), night = Color(0xFFD6E0F5))
+  } else {
+    ColorProvider(day = Color(0xFF47556E), night = Color(0xFFB5C0D8))
+  }
+  val lunarGold = if (hasWallpaper) {
+    ColorProvider(day = Color(0xFFFFDF95), night = Color(0xFFFFDF95))
+  } else {
+    ColorProvider(day = Color(0xFF2B3E60), night = Color(0xFFE8C67D))
+  }
+  val festivalCoral = if (hasWallpaper) {
+    ColorProvider(day = Color(0xFFFF967D), night = Color(0xFFFF967D))
+  } else {
+    ColorProvider(day = Color(0xFFE55335), night = Color(0xFFFF8D85))
+  }
 
   val isLarge = size.height >= 180.dp && size.width >= 240.dp
   val isMedium = !isLarge && size.width >= 210.dp
 
-  val gregorianShort = strings.formatGregorianShort(
-    detail.gregorianDate.year,
-    detail.gregorianDate.month,
-    detail.gregorianDate.day
-  )
-  val weekdayShort = strings.weekdaysShort[detail.gregorianDate.dayOfWeekIndex]
-  val weekdayFull = strings.weekdaysFull[detail.gregorianDate.dayOfWeekIndex]
-  val moonName = strings.moonPhaseDisplayName(detail.moonPhase.phaseType)
-  val litText = strings.litShortFormat.format(detail.moonPhase.illuminationPercent)
-  val festival = detail.festivals.firstOrNull()
-  val solarTerm = detail.solarTerm
-
-  val lunarDateNumeric = if (detail.lunarDate.isLeapMonth) {
-    "${detail.lunarDate.day}/${detail.lunarDate.month}*"
+  val locale = if (strings.isVietnamese) Locale("vi", "VN") else Locale.ENGLISH
+  val weekdayUpper = strings.weekdaysFull[detail.gregorianDate.dayOfWeekIndex].uppercase(locale)
+  val gregorianNumeric = if (strings.isVietnamese) {
+    "${detail.gregorianDate.day}/${detail.gregorianDate.month}/${detail.gregorianDate.year}"
   } else {
-    "${detail.lunarDate.day}/${detail.lunarDate.month}"
+    "${detail.gregorianDate.month}/${detail.gregorianDate.day}/${detail.gregorianDate.year}"
   }
 
-  Column(
-    modifier = GlanceModifier
-      .fillMaxSize()
-      .cornerRadius(22.dp)
-      .background(cardBackground)
-      .clickable(actionStartActivity<MainActivity>())
-      .padding(if (isLarge) 14.dp else 12.dp)
-  ) {
-    when {
-      isLarge -> {
-        Row(
-          modifier = GlanceModifier.fillMaxWidth(),
-          verticalAlignment = Alignment.CenterVertically
-        ) {
-          Column(modifier = GlanceModifier.defaultWeight()) {
-            Text(
-              text = strings.appTitle,
-              style = TextStyle(
-                color = lunarGold,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold
-              ),
-              maxLines = 1
-            )
-            Text(
-              text = "$weekdayFull, $gregorianShort",
-              style = TextStyle(
-                color = secondaryText,
-                fontSize = 12.sp
-              ),
-              maxLines = 1
-            )
+  val lunarLineWithCanChi = if (strings.isVietnamese) {
+    val leapText = if (detail.lunarDate.isLeapMonth) " Nhuận" else ""
+    "${detail.lunarDate.day} Tháng ${detail.lunarDate.month}$leapText, ${detail.lunarDate.yearGanZhi}"
+  } else {
+    val leapText = if (detail.lunarDate.isLeapMonth) "Leap " else ""
+    "${detail.lunarDate.day} $leapText${detail.lunarDate.monthNameLocalized}, ${detail.lunarDate.yearGanZhi}"
+  }
+
+  val moonName = strings.moonPhaseDisplayName(detail.moonPhase.phaseType)
+  val litText = strings.litShortFormat.format(detail.moonPhase.illuminationPercent)
+  val todayFestival = detail.festivals.firstOrNull()
+  val solarTerm = detail.solarTerm
+
+  val highlightLine = when {
+    todayFestival != null -> todayFestival.name
+    solarTerm != null -> if (strings.isVietnamese) "Tiết ${solarTerm.name}" else "${strings.solarTermPrefix}: ${solarTerm.name}"
+    nextFestival != null -> {
+      val daysAway = (nextFestival.gregorianDate.toEpochDay() - today.toEpochDay()).toInt()
+      if (daysAway <= 0) {
+        nextFestival.festival.name
+      } else if (strings.isVietnamese) {
+        "${nextFestival.festival.name} (${nextFestival.gregorianDate.day}/${nextFestival.gregorianDate.month})"
+      } else {
+        "${nextFestival.festival.name} (${nextFestival.gregorianDate.month}/${nextFestival.gregorianDate.day})"
+      }
+    }
+    else -> "${detail.almanac.dayOfficer} · $moonName"
+  }
+
+  val rootModifier = GlanceModifier
+    .fillMaxSize()
+    .cornerRadius(26.dp)
+    .let { mod ->
+      if (backdropBitmap == null) mod.background(cardBackground) else mod
+    }
+    .clickable(actionStartActivity<MainActivity>())
+
+  Box(modifier = rootModifier) {
+    if (backdropBitmap != null) {
+      Image(
+        provider = ImageProvider(backdropBitmap),
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = GlanceModifier.fillMaxSize().cornerRadius(26.dp)
+      )
+    }
+
+    Column(
+      modifier = GlanceModifier
+        .fillMaxSize()
+        .padding(if (isLarge) 14.dp else 12.dp)
+    ) {
+      when {
+        isLarge -> {
+          Row(
+            modifier = GlanceModifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+          ) {
+            Column(modifier = GlanceModifier.defaultWeight()) {
+              Text(
+                text = weekdayUpper,
+                style = TextStyle(
+                  color = lunarGold,
+                  fontSize = 12.sp,
+                  fontWeight = FontWeight.Bold
+                ),
+                maxLines = 1
+              )
+              Text(
+                text = gregorianNumeric,
+                style = TextStyle(
+                  color = primaryText,
+                  fontSize = 22.sp,
+                  fontWeight = FontWeight.Bold
+                ),
+                maxLines = 1
+              )
+            }
+            WidgetRefreshButton(tint = secondaryText, contentDescription = strings.widgetRefreshDesc)
           }
-          WidgetRefreshButton(tint = secondaryText, contentDescription = strings.widgetRefreshDesc)
-        }
 
-        Spacer(modifier = GlanceModifier.height(10.dp))
+          Spacer(modifier = GlanceModifier.height(8.dp))
 
-        Row(
-          modifier = GlanceModifier
-            .fillMaxWidth()
-            .cornerRadius(16.dp)
-            .background(cardSurfaceAccent)
-            .padding(12.dp),
-          verticalAlignment = Alignment.CenterVertically
-        ) {
-          Column(modifier = GlanceModifier.defaultWeight()) {
-            Text(
-              text = "${detail.lunarDate.dayNameLocalized} · ${detail.lunarDate.monthNameLocalized}",
-              style = TextStyle(
-                color = primaryText,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold
-              ),
-              maxLines = 1
-            )
-            Spacer(modifier = GlanceModifier.height(2.dp))
-            Text(
-              text = "${detail.lunarDate.yearGanZhi} (${detail.lunarDate.zodiacLocalized})",
-              style = TextStyle(
-                color = lunarGold,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium
-              ),
-              maxLines = 1
-            )
-            Text(
-              text = "${detail.lunarDate.dayGanZhi} · ${detail.lunarDate.monthGanZhi}",
-              style = TextStyle(
-                color = secondaryText,
-                fontSize = 11.sp
-              ),
-              maxLines = 1
-            )
+          Row(
+            modifier = GlanceModifier
+              .fillMaxWidth()
+              .cornerRadius(16.dp)
+              .background(cardSurfaceAccent)
+              .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+          ) {
+            Column(modifier = GlanceModifier.defaultWeight()) {
+              Text(
+                text = lunarLineWithCanChi,
+                style = TextStyle(
+                  color = primaryText,
+                  fontSize = 16.sp,
+                  fontWeight = FontWeight.Bold
+                ),
+                maxLines = 1
+              )
+              Spacer(modifier = GlanceModifier.height(2.dp))
+              Text(
+                text = if (strings.isVietnamese) {
+                  "Ngày ${detail.lunarDate.dayGanZhi} · Tháng ${detail.lunarDate.monthGanZhi}"
+                } else {
+                  "${detail.lunarDate.dayGanZhi} · ${detail.lunarDate.monthGanZhi}"
+                },
+                style = TextStyle(
+                  color = lunarGold,
+                  fontSize = 12.sp,
+                  fontWeight = FontWeight.Medium
+                ),
+                maxLines = 1
+              )
+              Text(
+                text = "${detail.almanac.dayOfficer} · ${detail.almanac.dayOfficerBadge}",
+                style = TextStyle(
+                  color = secondaryText,
+                  fontSize = 11.sp
+                ),
+                maxLines = 1
+              )
+            }
+
+            Spacer(modifier = GlanceModifier.width(8.dp))
+
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+              Image(
+                provider = ImageProvider(moonBitmap),
+                contentDescription = moonName,
+                contentScale = ContentScale.Fit,
+                modifier = GlanceModifier.size(44.dp)
+              )
+              Text(
+                text = litText,
+                style = TextStyle(
+                  color = lunarGold,
+                  fontSize = 11.sp,
+                  fontWeight = FontWeight.Medium
+                ),
+                maxLines = 1
+              )
+            }
           }
 
-          Spacer(modifier = GlanceModifier.width(8.dp))
+          Spacer(modifier = GlanceModifier.height(8.dp))
 
-          Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Image(
-              provider = ImageProvider(moonBitmap),
-              contentDescription = moonName,
-              contentScale = ContentScale.Fit,
-              modifier = GlanceModifier.size(44.dp)
-            )
+          Column(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
             Text(
-              text = litText,
-              style = TextStyle(
-                color = lunarGold,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium
-              ),
-              maxLines = 1
-            )
-          }
-        }
-
-        Spacer(modifier = GlanceModifier.height(10.dp))
-
-        Column(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
-          if (festival != null) {
-            Text(
-              text = "• ${festival.name}",
+              text = highlightLine,
               style = TextStyle(
                 color = festivalCoral,
                 fontSize = 13.sp,
@@ -302,46 +360,17 @@ private fun LunarWidgetContent(
               ),
               maxLines = 1
             )
-          } else if (solarTerm != null) {
+            Spacer(modifier = GlanceModifier.height(3.dp))
             Text(
-              text = "• ${strings.solarTermPrefix}: ${solarTerm.name}",
+              text = "${strings.auspiciousLabel}: ${detail.almanac.auspicious.take(2).joinToString(", ")}",
               style = TextStyle(
-                color = auspiciousTeal,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold
+                color = secondaryText,
+                fontSize = 11.sp
               ),
               maxLines = 1
             )
-          } else {
             Text(
-              text = "${detail.almanac.dayOfficer} · $moonName",
-              style = TextStyle(
-                color = primaryText,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium
-              ),
-              maxLines = 1
-            )
-          }
-
-          Spacer(modifier = GlanceModifier.height(3.dp))
-          Text(
-            text = "${strings.auspiciousLabel}: ${detail.almanac.auspicious.take(2).joinToString(", ")}",
-            style = TextStyle(
-              color = secondaryText,
-              fontSize = 11.sp
-            ),
-            maxLines = 1
-          )
-          if (upcomingMatch != null) {
-            Spacer(modifier = GlanceModifier.height(2.dp))
-            val nextDate = strings.formatGregorianShort(
-              upcomingMatch.date.year,
-              upcomingMatch.date.month,
-              upcomingMatch.date.day
-            )
-            Text(
-              text = "$nextDate · ${upcomingMatch.localizedReason(strings.isVietnamese)}",
+              text = "${strings.luckyDirectionPrefix}: ${detail.almanac.luckyDirection} · $moonName",
               style = TextStyle(
                 color = secondaryText,
                 fontSize = 11.sp
@@ -350,147 +379,177 @@ private fun LunarWidgetContent(
             )
           }
         }
-      }
 
-      isMedium -> {
-        Row(
-          modifier = GlanceModifier.fillMaxWidth(),
-          verticalAlignment = Alignment.CenterVertically
-        ) {
-          Text(
-            text = "$weekdayShort, $gregorianShort",
-            style = TextStyle(
-              color = secondaryText,
-              fontSize = 11.sp,
-              fontWeight = FontWeight.Medium
-            ),
-            maxLines = 1,
-            modifier = GlanceModifier.defaultWeight()
-          )
-          WidgetRefreshButton(tint = secondaryText, contentDescription = strings.widgetRefreshDesc)
+        isMedium -> {
+          Row(
+            modifier = GlanceModifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+          ) {
+            Row(
+              modifier = GlanceModifier.defaultWeight(),
+              verticalAlignment = Alignment.CenterVertically
+            ) {
+              Text(
+                text = weekdayUpper,
+                style = TextStyle(
+                  color = primaryText,
+                  fontSize = 13.sp,
+                  fontWeight = FontWeight.Bold
+                ),
+                maxLines = 1
+              )
+              Spacer(modifier = GlanceModifier.width(6.dp))
+              Image(
+                provider = ImageProvider(moonBitmap),
+                contentDescription = moonName,
+                contentScale = ContentScale.Fit,
+                modifier = GlanceModifier.size(16.dp)
+              )
+              Spacer(modifier = GlanceModifier.width(6.dp))
+              Text(
+                text = gregorianNumeric,
+                style = TextStyle(
+                  color = secondaryText,
+                  fontSize = 13.sp,
+                  fontWeight = FontWeight.Medium
+                ),
+                maxLines = 1
+              )
+            }
+            WidgetRefreshButton(tint = secondaryText, contentDescription = strings.widgetRefreshDesc)
+          }
+
+          Row(
+            modifier = GlanceModifier.fillMaxWidth().defaultWeight(),
+            verticalAlignment = Alignment.CenterVertically
+          ) {
+            Column(modifier = GlanceModifier.defaultWeight()) {
+              Text(
+                text = lunarLineWithCanChi,
+                style = TextStyle(
+                  color = primaryText,
+                  fontSize = 17.sp,
+                  fontWeight = FontWeight.Bold
+                ),
+                maxLines = 1
+              )
+              Spacer(modifier = GlanceModifier.height(2.dp))
+              Text(
+                text = if (strings.isVietnamese) {
+                  "Ngày ${detail.lunarDate.dayGanZhi} · ${detail.almanac.dayOfficer} (${detail.almanac.dayOfficerBadge})"
+                } else {
+                  "${detail.lunarDate.dayGanZhi} · ${detail.almanac.dayOfficer}"
+                },
+                style = TextStyle(
+                  color = secondaryText,
+                  fontSize = 11.sp
+                ),
+                maxLines = 1
+              )
+              Spacer(modifier = GlanceModifier.height(3.dp))
+              Text(
+                text = highlightLine,
+                style = TextStyle(
+                  color = festivalCoral,
+                  fontSize = 12.sp,
+                  fontWeight = FontWeight.Bold
+                ),
+                maxLines = 1
+              )
+            }
+
+            Spacer(modifier = GlanceModifier.width(8.dp))
+
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+              Image(
+                provider = ImageProvider(moonBitmap),
+                contentDescription = moonName,
+                contentScale = ContentScale.Fit,
+                modifier = GlanceModifier.size(38.dp)
+              )
+              Text(
+                text = litText,
+                style = TextStyle(
+                  color = lunarGold,
+                  fontSize = 10.sp,
+                  fontWeight = FontWeight.Medium
+                ),
+                maxLines = 1
+              )
+            }
+          }
         }
 
-        Spacer(modifier = GlanceModifier.height(4.dp))
-
-        Row(
-          modifier = GlanceModifier.fillMaxWidth().defaultWeight(),
-          verticalAlignment = Alignment.CenterVertically
-        ) {
-          Column(modifier = GlanceModifier.defaultWeight()) {
+        else -> {
+          // Compact 2x2 inspired by screenshot: Uppercase weekday + moon dot, bold date, lunar + Can-Chi, festival in coral
+          Row(
+            modifier = GlanceModifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+          ) {
             Text(
-              text = "${detail.lunarDate.dayNameLocalized} · ${detail.lunarDate.monthNameLocalized}",
+              text = weekdayUpper,
               style = TextStyle(
                 color = primaryText,
-                fontSize = 18.sp,
+                fontSize = 15.sp,
                 fontWeight = FontWeight.Bold
               ),
               maxLines = 1
             )
-            Spacer(modifier = GlanceModifier.height(2.dp))
+            Spacer(modifier = GlanceModifier.width(6.dp))
+            Image(
+              provider = ImageProvider(moonBitmap),
+              contentDescription = moonName,
+              contentScale = ContentScale.Fit,
+              modifier = GlanceModifier.size(16.dp)
+            )
+            Spacer(modifier = GlanceModifier.defaultWeight())
             Text(
-              text = "${detail.lunarDate.yearGanZhi} · ${detail.lunarDate.dayGanZhi}",
+              text = "${detail.moonPhase.illuminationPercent}%",
               style = TextStyle(
-                color = lunarGold,
-                fontSize = 12.sp,
+                color = secondaryText,
+                fontSize = 11.sp,
                 fontWeight = FontWeight.Medium
               ),
               maxLines = 1
             )
           }
 
-          Spacer(modifier = GlanceModifier.width(8.dp))
+          Spacer(modifier = GlanceModifier.defaultWeight())
 
-          Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Image(
-              provider = ImageProvider(moonBitmap),
-              contentDescription = moonName,
-              contentScale = ContentScale.Fit,
-              modifier = GlanceModifier.size(38.dp)
-            )
-            Text(
-              text = litText,
-              style = TextStyle(
-                color = lunarGold,
-                fontSize = 10.sp
-              ),
-              maxLines = 1
-            )
-          }
-        }
-
-        val highlightText = when {
-          festival != null -> festival.name
-          solarTerm != null -> "${strings.solarTermPrefix}: ${solarTerm.name}"
-          else -> "${detail.almanac.dayOfficer} · $moonName"
-        }
-        val highlightColor = when {
-          festival != null -> festivalCoral
-          solarTerm != null -> auspiciousTeal
-          else -> secondaryText
-        }
-        Text(
-          text = highlightText,
-          style = TextStyle(
-            color = highlightColor,
-            fontSize = 11.sp,
-            fontWeight = if (festival != null || solarTerm != null) FontWeight.Bold else FontWeight.Normal
-          ),
-          maxLines = 1
-        )
-      }
-
-      else -> {
-        Row(
-          modifier = GlanceModifier.fillMaxWidth(),
-          verticalAlignment = Alignment.CenterVertically
-        ) {
           Text(
-            text = "$weekdayShort ${detail.gregorianDate.day}/${detail.gregorianDate.month}",
+            text = gregorianNumeric,
             style = TextStyle(
-              color = secondaryText,
-              fontSize = 11.sp,
+              color = primaryText,
+              fontSize = 21.sp,
+              fontWeight = FontWeight.Bold
+            ),
+            maxLines = 1
+          )
+
+          Spacer(modifier = GlanceModifier.height(2.dp))
+
+          Text(
+            text = lunarLineWithCanChi,
+            style = TextStyle(
+              color = lunarGold,
+              fontSize = 13.sp,
               fontWeight = FontWeight.Medium
             ),
-            maxLines = 1,
-            modifier = GlanceModifier.defaultWeight()
+            maxLines = 1
           )
-          Image(
-            provider = ImageProvider(moonBitmap),
-            contentDescription = moonName,
-            contentScale = ContentScale.Fit,
-            modifier = GlanceModifier.size(26.dp)
+
+          Spacer(modifier = GlanceModifier.height(3.dp))
+
+          Text(
+            text = highlightLine,
+            style = TextStyle(
+              color = festivalCoral,
+              fontSize = 12.sp,
+              fontWeight = FontWeight.Bold
+            ),
+            maxLines = 1
           )
         }
-
-        Spacer(modifier = GlanceModifier.defaultWeight())
-
-        Text(
-          text = lunarDateNumeric,
-          style = TextStyle(
-            color = primaryText,
-            fontSize = 24.sp,
-            fontWeight = FontWeight.Bold
-          ),
-          maxLines = 1
-        )
-        Text(
-          text = detail.lunarDate.yearGanZhi,
-          style = TextStyle(
-            color = lunarGold,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Medium
-          ),
-          maxLines = 1
-        )
-        Text(
-          text = festival?.cellTag ?: solarTerm?.badge ?: litText,
-          style = TextStyle(
-            color = if (festival != null) festivalCoral else secondaryText,
-            fontSize = 11.sp,
-            fontWeight = if (festival != null) FontWeight.Bold else FontWeight.Normal
-          ),
-          maxLines = 1
-        )
       }
     }
   }
