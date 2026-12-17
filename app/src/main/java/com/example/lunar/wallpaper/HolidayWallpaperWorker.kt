@@ -8,6 +8,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.example.lunar.model.SimpleDate
+import com.example.lunar.widget.LunarWidgetUpdater
 import java.util.concurrent.TimeUnit
 
 class HolidayWallpaperWorker(
@@ -32,6 +33,7 @@ class HolidayWallpaperWorker(
     if (needsUpdate) {
       repo.recordApplied(match.theme, todayIso, isAuto = true)
     }
+    LunarWidgetUpdater.updateAll(applicationContext)
     return Result.success()
   }
 }

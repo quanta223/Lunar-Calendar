@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import com.example.lunar.ui.AppLanguage
 import java.io.File
 
 private val Context.wallpaperDataStore by preferencesDataStore(name = "lunar_wallpaper_prefs")
@@ -25,6 +26,7 @@ class WallpaperPreferencesRepository(private val context: Context) {
     val SHOW_MOON_OVERLAY = booleanPreferencesKey("show_moon_overlay")
     val LAST_AUTO_APPLIED_DATE = stringPreferencesKey("last_auto_applied_date")
     val HAS_CUSTOM_PHOTO = booleanPreferencesKey("has_custom_photo")
+    val APP_LANGUAGE = stringPreferencesKey("app_language")
   }
 
   val customPhotoFile: File
@@ -43,6 +45,17 @@ class WallpaperPreferencesRepository(private val context: Context) {
   }
 
   suspend fun getCurrentSettings(): WallpaperSettings = settingsFlow.first()
+
+  suspend fun getAppLanguage(): AppLanguage {
+    val savedName = context.wallpaperDataStore.data.first()[Keys.APP_LANGUAGE]
+    return AppLanguage.entries.firstOrNull { it.name == savedName } ?: AppLanguage.AUTO
+  }
+
+  suspend fun setAppLanguage(language: AppLanguage) {
+    context.wallpaperDataStore.edit { prefs ->
+      prefs[Keys.APP_LANGUAGE] = language.name
+    }
+  }
 
   suspend fun setSelectedTheme(theme: WallpaperTheme) {
     context.wallpaperDataStore.edit { prefs ->

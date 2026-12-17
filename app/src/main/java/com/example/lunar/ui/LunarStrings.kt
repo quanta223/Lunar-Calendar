@@ -100,6 +100,13 @@ data class LocalizedStrings(
   val wallpaperActiveBadgeFormat: String,
   val wallpaperDefaultPlainBadge: String,
   val wallpaperPhotoImported: String,
+  // Widget strings
+  val widgetCardTitle: String,
+  val widgetCardSubtitle: String,
+  val widgetAddToHomeButton: String,
+  val widgetPinPromptOpened: String,
+  val widgetManualAddHint: String,
+  val widgetRefreshDesc: String,
 ) {
   fun moonPhaseDisplayName(type: MoonPhaseType): String = if (!isVietnamese) {
     type.displayName
@@ -243,6 +250,12 @@ object LunarStringsProvider {
     wallpaperActiveBadgeFormat = "Active in App: %s",
     wallpaperDefaultPlainBadge = "Default Clean Background",
     wallpaperPhotoImported = "Photo loaded — tap Set App Wallpaper to apply.",
+    widgetCardTitle = "Home Screen Widget",
+    widgetCardSubtitle = "Pin today's lunar date, Can-Chi, and live moon phase directly to your home screen.",
+    widgetAddToHomeButton = "Add Widget to Home Screen",
+    widgetPinPromptOpened = "Widget pin dialog opened — confirm on your home screen to place it.",
+    widgetManualAddHint = "Long-press an empty space on your home screen, open Widgets, and select Lunar Calendar.",
+    widgetRefreshDesc = "Refresh widget",
   )
 
   private val Vietnamese = LocalizedStrings(
@@ -329,6 +342,12 @@ object LunarStringsProvider {
     wallpaperActiveBadgeFormat = "Đang dùng: %s",
     wallpaperDefaultPlainBadge = "Nền Mặc Định",
     wallpaperPhotoImported = "Đã tải ảnh — chạm Đặt Hình Nền Ứng Dụng để áp dụng.",
+    widgetCardTitle = "Tiện Ích Màn Hình Chính",
+    widgetCardSubtitle = "Ghim ngày âm lịch, Can Chi và pha trăng hôm nay ngay trên màn hình chính.",
+    widgetAddToHomeButton = "Thêm Tiện Ích Ra Màn Hình",
+    widgetPinPromptOpened = "Đã mở hộp thoại ghim tiện ích — hãy xác nhận trên màn hình chính.",
+    widgetManualAddHint = "Nhấn giữ khoảng trống trên màn hình chính, chọn Tiện ích (Widgets) rồi chọn Lịch Âm.",
+    widgetRefreshDesc = "Làm mới tiện ích",
   )
 
   fun get(isVietnamese: Boolean): LocalizedStrings = if (isVietnamese) Vietnamese else English

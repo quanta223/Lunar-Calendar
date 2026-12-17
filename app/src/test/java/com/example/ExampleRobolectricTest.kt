@@ -1,6 +1,9 @@
 package com.example
 
+import android.appwidget.AppWidgetManager
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Looper
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -14,8 +17,11 @@ import com.example.lunar.ui.AppLanguage
 import com.example.lunar.ui.LunarCalendarApp
 import com.example.lunar.ui.LunarCalendarViewModel
 import com.example.lunar.wallpaper.WallpaperTheme
+import com.example.lunar.widget.LunarWidgetReceiver
+import com.example.lunar.widget.WidgetMoonRenderer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -147,5 +153,47 @@ class ExampleRobolectricTest {
     composeTestRule.onNodeWithTag("rail_tab_wallpaper").assertIsDisplayed().performClick()
     composeTestRule.waitForIdle()
     composeTestRule.onNodeWithTag("apply_wallpaper_button").performScrollTo().assertIsDisplayed()
+  }
+
+  @Test
+  fun `lunar widget receiver is registered and moon renderer stays compact`() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val intent = Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE).setPackage(context.packageName)
+    @Suppress("DEPRECATION")
+    val receivers = context.packageManager.queryBroadcastReceivers(intent, PackageManager.GET_META_DATA)
+    val hasLunarWidget = receivers.any {
+      it.activityInfo?.name == LunarWidgetReceiver::class.java.name
+    }
+    assertTrue("Expected LunarWidgetReceiver to be registered in manifest", hasLunarWidget)
+
+    val bitmap = WidgetMoonRenderer.renderMoonBitmap(
+      illuminationFraction = 0.72,
+      isWaxing = true,
+      sizePx = 88
+    )
+    assertEquals(88, bitmap.width)
+    assertEquals(88, bitmap.height)
+    assertTrue(bitmap.byteCount <= 64 * 1024)
+  }
+
+  @Test
+  @Config(sdk = [36], qualifiers = "w411dp-h891dp")
+  fun `home screen widget card shows pin feedback when tapped`() {
+    val vm = LunarCalendarViewModel(
+      initialToday = SimpleDate(2026, 12, 16),
+      initialLanguage = AppLanguage.ENGLISH
+    )
+    composeTestRule.setContent {
+      LunarCalendarApp(providedViewModel = vm)
+    }
+    composeTestRule.waitForIdle()
+
+    composeTestRule.onNodeWithTag("nav_tab_wallpaper").performClick()
+    composeTestRule.waitForIdle()
+
+    composeTestRule.onNodeWithTag("add_widget_button").performScrollTo().performClick()
+    composeTestRule.waitForIdle()
+
+    composeTestRule.onNodeWithTag("widget_pin_feedback").performScrollTo().assertIsDisplayed()
   }
 }

@@ -20,6 +20,7 @@ import com.example.lunar.wallpaper.WallpaperPreferencesRepository
 import com.example.lunar.wallpaper.WallpaperSettings
 import com.example.lunar.wallpaper.WallpaperTheme
 import com.example.lunar.wallpaper.WallpaperVisibility
+import com.example.lunar.widget.LunarWidgetUpdater
 import com.example.ui.theme.AppThemeMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -146,6 +147,12 @@ class LunarCalendarViewModel(
 
     wallpaperRepository?.let { repo ->
       viewModelScope.launch {
+        if (initialLanguage == AppLanguage.AUTO) {
+          val savedLanguage = runCatching { repo.getAppLanguage() }.getOrNull()
+          if (savedLanguage != null && savedLanguage != AppLanguage.AUTO) {
+            setLanguage(savedLanguage, context = null, persist = false)
+          }
+        }
         var didInitialHolidayCheck = false
         repo.settingsFlow.collect { settings ->
           val todayIso = _uiState.value.today.formatIso()
@@ -193,19 +200,30 @@ class LunarCalendarViewModel(
     }
   }
 
-  fun setLanguage(language: AppLanguage) {
+  fun setLanguage(
+    language: AppLanguage,
+    context: Context? = null,
+    persist: Boolean = true,
+  ) {
     _uiState.update { state ->
       val isVi = language.isVietnameseActive()
       rebuildLocalizedData(state.copy(language = language, isVietnamese = isVi))
     }
+    if (persist) {
+      wallpaperRepository?.let { repo ->
+        viewModelScope.launch {
+          runCatching { repo.setAppLanguage(language) }
+          if (context != null) {
+            LunarWidgetUpdater.updateAll(context.applicationContext)
+          }
+        }
+      }
+    }
   }
 
-  fun cycleLanguage() {
-    _uiState.update { state ->
-      val next = if (state.isVietnamese) AppLanguage.ENGLISH else AppLanguage.VIETNAMESE
-      val isVi = next.isVietnameseActive()
-      rebuildLocalizedData(state.copy(language = next, isVietnamese = isVi))
-    }
+  fun cycleLanguage(context: Context? = null) {
+    val next = if (_uiState.value.isVietnamese) AppLanguage.ENGLISH else AppLanguage.VIETNAMESE
+    setLanguage(next, context = context, persist = true)
   }
 
   private fun rebuildLocalizedData(state: LunarUiState): LunarUiState {

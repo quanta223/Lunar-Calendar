@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">Lịch Âm</string>
+    <string name="widget_lunar_name">Lịch Âm &amp; Trăng</string>
+    <string name="widget_lunar_description">Xem ngày âm lịch hôm nay, Can Chi, pha trăng và ngày lễ.</string>
 </resources>

@@ -167,7 +167,7 @@ fun LunarCalendarApp(
                 val langCode = if (state.isVietnamese) "VI" else "EN"
                 val langDisplay = if (state.isVietnamese) "Tiếng Việt" else "English"
                 Surface(
-                  onClick = viewModel::cycleLanguage,
+                  onClick = { viewModel.cycleLanguage(context.applicationContext) },
                   shape = RoundedCornerShape(10.dp),
                   color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.78f),
                   border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),

@@ -38,6 +38,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Wallpaper
+import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -74,11 +75,13 @@ import com.example.lunar.model.SimpleDate
 import com.example.lunar.ui.AdaptiveLayoutInfo
 import com.example.lunar.ui.LocalCardContainerAlpha
 import com.example.lunar.ui.LunarUiState
+import com.example.lunar.ui.components.MiniMoonGlyph
 import com.example.lunar.wallpaper.HolidayWallpaperMatch
 import com.example.lunar.wallpaper.WallpaperPreferencesRepository
 import com.example.lunar.wallpaper.WallpaperRenderer
 import com.example.lunar.wallpaper.WallpaperTheme
 import com.example.lunar.wallpaper.WallpaperVisibility
+import com.example.lunar.widget.LunarWidgetUpdater
 import com.example.ui.theme.LocalLunarStrings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -150,6 +153,7 @@ fun WallpaperScreen(
             onApplyTodayHolidayMatch = onApplyTodayHolidayMatch,
             onPreviewMatch = { match -> onSelectTheme(match.theme, match.date) }
           )
+          HomeScreenWidgetCard(state = state)
           Spacer(modifier = Modifier.height(16.dp))
         }
       }
@@ -201,6 +205,7 @@ fun WallpaperScreen(
             onApplyTodayHolidayMatch = onApplyTodayHolidayMatch,
             onPreviewMatch = { match -> onSelectTheme(match.theme, match.date) }
           )
+          HomeScreenWidgetCard(state = state)
           Spacer(modifier = Modifier.height(16.dp))
         }
       }
@@ -244,6 +249,9 @@ fun WallpaperScreen(
             onApplyTodayHolidayMatch = onApplyTodayHolidayMatch,
             onPreviewMatch = { match -> onSelectTheme(match.theme, match.date) }
           )
+        }
+        Box(modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth()) {
+          HomeScreenWidgetCard(state = state)
         }
         Spacer(modifier = Modifier.height(16.dp))
       }
@@ -822,4 +830,141 @@ private fun themeSwatchColor(theme: WallpaperTheme): Color = when (theme) {
   WallpaperTheme.SUMMER_SOLSTICE -> Color(0xFFD97848)
   WallpaperTheme.WINTER_SOLSTICE -> Color(0xFF3976A8)
   WallpaperTheme.CUSTOM_PHOTO -> Color(0xFF8B7AC7)
+}
+
+@Composable
+private fun HomeScreenWidgetCard(state: LunarUiState) {
+  val context = LocalContext.current
+  val strings = LocalLunarStrings.current
+  val cardAlpha = LocalCardContainerAlpha.current
+  var pinFeedback by remember { mutableStateOf<String?>(null) }
+  val todayDetail = state.selectedDayDetail
+
+  Card(
+    shape = MaterialTheme.shapes.large,
+    colors = CardDefaults.cardColors(
+      containerColor = MaterialTheme.colorScheme.surface.copy(alpha = cardAlpha)
+    ),
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+  ) {
+    Column(
+      modifier = Modifier
+        .fillMaxWidth()
+        .padding(16.dp),
+      verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+      ) {
+        Icon(
+          imageVector = Icons.Rounded.Widgets,
+          contentDescription = null,
+          tint = MaterialTheme.colorScheme.primary
+        )
+        Column(modifier = Modifier.weight(1f)) {
+          Text(
+            text = strings.widgetCardTitle,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface
+          )
+          Text(
+            text = strings.widgetCardSubtitle,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+          )
+        }
+      }
+
+      // Live mini preview of the Lunar Calendar home screen widget
+      Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = Color(0xFF121B31),
+        border = BorderStroke(1.dp, Color(0x44E8C67D)),
+        modifier = Modifier.fillMaxWidth()
+      ) {
+        Row(
+          modifier = Modifier
+            .fillMaxWidth()
+            .padding(14.dp),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+          Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+              text = strings.formatWeekdayAndDate(
+                todayDetail.gregorianDate.dayOfWeekIndex,
+                todayDetail.gregorianDate.year,
+                todayDetail.gregorianDate.month,
+                todayDetail.gregorianDate.day
+              ),
+              style = MaterialTheme.typography.labelSmall,
+              color = Color(0xFFB5C0D8),
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis
+            )
+            Text(
+              text = "${todayDetail.lunarDate.dayNameLocalized} · ${todayDetail.lunarDate.monthNameLocalized}",
+              style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+              color = Color(0xFFF5F1E6),
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis
+            )
+            Text(
+              text = "${todayDetail.lunarDate.yearGanZhi} · ${todayDetail.lunarDate.dayGanZhi}",
+              style = MaterialTheme.typography.labelMedium,
+              color = Color(0xFFE8C67D),
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis
+            )
+          }
+          Spacer(modifier = Modifier.width(12.dp))
+          Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            MiniMoonGlyph(
+              cycleFraction = todayDetail.moonPhase.cycleFraction,
+              modifier = Modifier.size(32.dp)
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+              text = strings.litShortFormat.format(todayDetail.moonPhase.illuminationPercent),
+              style = MaterialTheme.typography.labelSmall,
+              color = Color(0xFFE8C67D)
+            )
+          }
+        }
+      }
+
+      OutlinedButton(
+        onClick = {
+          val requested = LunarWidgetUpdater.requestPinWidget(context)
+          pinFeedback = if (requested) {
+            strings.widgetPinPromptOpened
+          } else {
+            strings.widgetManualAddHint
+          }
+        },
+        modifier = Modifier
+          .fillMaxWidth()
+          .height(48.dp)
+          .testTag("add_widget_button")
+      ) {
+        Icon(
+          imageVector = Icons.Rounded.Widgets,
+          contentDescription = null,
+          modifier = Modifier.size(18.dp)
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(strings.widgetAddToHomeButton, maxLines = 1, overflow = TextOverflow.Ellipsis)
+      }
+
+      pinFeedback?.let { feedback ->
+        Text(
+          text = feedback,
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.primary,
+          modifier = Modifier.testTag("widget_pin_feedback")
+        )
+      }
+    }
+  }
 }

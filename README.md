@@ -17,6 +17,9 @@ A native Android lunisolar calendar app built with Kotlin and Jetpack Compose, o
   - Apply curated themes (*Celestial Observatory*, *Lunar New Year / Tết*, *Mid-Autumn Moon*, *Spring Dawn*, *Summer Twilight*, *Winter Aurora*) or pick a custom photo using the zero-permission Android Photo Picker (`PickVisualMedia`).
   - Adjust readability with **Subtle**, **Balanced**, and **Vivid** backdrop intensity presets, toggle a live Moon overlay badge, or clear the wallpaper at any time.
   - Optional automatic holiday wallpaper switching powered by `WorkManager`.
+- **Home Screen Widget (Jetpack Glance)**
+  - Responsive Android home screen widget (compact 2×2, medium 4×2, and expanded 4×3+ sizes) displaying today's Gregorian & Lunar dates, *Can Chi*, live moon phase illustration, auspicious highlights, and upcoming holiday previews.
+  - Supports light/dark Material 3 adaptive colors, synced EN/VI language, tap-to-open, manual refresh, and one-tap **Add Widget to Home Screen** pinning from inside the app.
 - **Fold & Flip Adaptive Design**
   - Fold-aware layouts powered by Jetpack WindowManager (`androidx.window`) supporting standard phones, narrow Flip cover screens, Tabletop/Flex postures, Book postures, unfolded Fold displays, tablets, and multi-window mode.
   - Supports Light, Dark, and System Material 3 themes.
@@ -24,7 +27,7 @@ A native Android lunisolar calendar app built with Kotlin and Jetpack Compose, o
 ## Tech Stack
 
 - **Language:** Kotlin
-- **UI:** Jetpack Compose, Material 3 (`enableEdgeToEdge`, custom Canvas artwork)
+- **UI:** Jetpack Compose, Material 3 (`enableEdgeToEdge`, custom Canvas artwork), Jetpack Glance AppWidgets
 - **Architecture:** MVVM with `ViewModel` and `StateFlow`
 - **Persistence & Background Work:** Jetpack DataStore Preferences, WorkManager
 - **Adaptive Layouts:** `androidx.window:window` (`WindowInfoTracker` / `FoldingFeature`)
